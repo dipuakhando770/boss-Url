@@ -3,7 +3,7 @@
 interface Env {
 	APP_NAME: "Boss URL Shortener SaaS";
 	STAGE1_DOMAIN: "https://urlshort.nasirdigitalhub.com";
-	STAGE2_API_URL: "http://107.174.37.180/api/links/stage1";
+	STAGE2_API_URL: "http://107.174.37.181/api/links/stage1";
 	ADMIN_PATH: "/nachid/admin";
 	ENVIRONMENT: "production";
 	DB: D1Database;
