@@ -7,14 +7,14 @@
  *
  * WHY NODE.JS:
  *   - Vercel Edge / WinterCG runtimes block outbound fetch() to raw IPv4 addresses
- *     (e.g. http://107.174.37.181/), returning:
+ *     (e.g. https://107.174.37.181/), returning:
  *     "Direct IP access is not allowed in Vercel's Edge environment"
  *   - Vercel Node.js serverless functions use plain Node.js networking (net.Socket)
  *     and CAN reach the VPS over HTTP on port 80 with no restriction.
  *   - The /api/proxy/stage2 endpoint in this file acts as the HTTP bridge that the
  *     Cloudflare Worker calls when it cannot reach the VPS directly.
  *
- * FINAL SHORT-LINK DOMAIN: http://107.174.37.181/
+ * FINAL SHORT-LINK DOMAIN: https://107.174.37.181/
  * The returned final_url is ALWAYS the exact URL returned by the VPS — never fabricated.
  */
 
@@ -100,7 +100,7 @@ function buildEnv(): Env {
     STAGE1_DOMAIN: getEnv('STAGE1_DOMAIN', 'https://urlshort.nasirdigitalhub.com'),
     // For the Vercel Node.js runtime, Stage 2 calls the VPS directly (no IP restriction).
     // Keep STAGE2_API_URL as the raw VPS endpoint so the Node.js function bypasses the proxy.
-    STAGE2_API_URL: getEnv('STAGE2_API_URL', 'http://107.174.37.181/api/links/stage1'),
+    STAGE2_API_URL: getEnv('STAGE2_API_URL', 'https://107.174.37.181/api/links/stage1'),
     // PROXY_GATEWAY_URL is not needed on the Vercel Node.js side (it IS the proxy).
     // Set it to empty so shortener.ts does not try to call itself recursively.
     PROXY_GATEWAY_URL: '',
@@ -154,7 +154,7 @@ async function routeRequest(webRequest: Request): Promise<Response> {
         app: 'Boss URL Shortener SaaS (Vercel Node.js Serverless)',
         runtime: 'nodejs',
         timestamp: new Date().toISOString(),
-        vpsEndpoint: 'http://107.174.37.181/api/links/stage1',
+        vpsEndpoint: 'https://107.174.37.181/api/links/stage1',
         note: 'Node.js runtime can reach the VPS IP directly over HTTP.',
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -162,14 +162,14 @@ async function routeRequest(webRequest: Request): Promise<Response> {
   }
 
   // 5. /api/proxy/stage2  — Optional HTTPS gateway so runtimes that restrict raw IPs can reach the VPS.
-  //    Target: POST http://107.174.37.181/api/links/stage1
+  //    Target: POST https://107.174.37.181/api/links/stage1
   if (path === '/api/proxy/stage2') {
     if (webRequest.method === 'GET') {
       return new Response(
         JSON.stringify({
           status: 'UP',
           endpoint: '/api/proxy/stage2',
-          target: 'http://107.174.37.181/api/links/stage1',
+          target: 'https://107.174.37.181/api/links/stage1',
           method: 'POST',
           description: 'Gateway to existing VPS backend Stage 2 API',
         }),
@@ -194,7 +194,7 @@ async function routeRequest(webRequest: Request): Promise<Response> {
       });
     }
 
-    const VPS_API_URL = 'http://107.174.37.181/api/links/stage1';
+    const VPS_API_URL = 'https://107.174.37.181/api/links/stage1';
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
@@ -214,7 +214,7 @@ async function routeRequest(webRequest: Request): Promise<Response> {
 
       const vpsBody = await vpsRes.text();
       // Pass the exact VPS response status and body back to the caller.
-      // The caller (shortener.ts) reads stage1_url which is http://107.174.37.181/s1_...
+      // The caller (shortener.ts) reads stage1_url which is https://107.174.37.181/s1_...
       return new Response(vpsBody, {
         status: vpsRes.status,
         headers: { 'Content-Type': 'application/json' },

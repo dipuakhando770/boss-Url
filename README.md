@@ -31,7 +31,7 @@ A modern, high-performance, multi-user **Two-Stage URL Shortener SaaS** built on
                                 v
   +-------------------------------------------------------------+
   |              Stage 2: Existing VPS API Engine               |
-  |   - Dispatches POST http://107.174.37.181/api/links/stage1  |
+  |   - Dispatches POST https://107.174.37.181/api/links/stage1  |
   |       Payload: {"url": "https://urlshort.../ABC123"}        |
   |   - Receives verified VPS response:                         |
   |       {"error":false, "stage1_url":"http://107.../s1_XYZ"}  |
@@ -41,11 +41,11 @@ A modern, high-performance, multi-user **Two-Stage URL Shortener SaaS** built on
                                 v
   +-------------------------------------------------------------+
   |                Final Short URL Given to User                |
-  |                 http://107.174.37.181/s1_XYZ                |
+  |                 https://107.174.37.181/s1_XYZ                |
   +-------------------------------------------------------------+
 
   [When a visitor clicks the short link]:
-  http://107.174.37.181/s1_XYZ
+  https://107.174.37.181/s1_XYZ
          | (302 Found)
          v
   https://urlshort.nasirdigitalhub.com/ABC123
@@ -222,7 +222,7 @@ and log in.
 
 ## 9. VPS Stage 2 Integration & Security Notes
 
-- **Endpoint**: `POST http://107.174.37.181/api/links/stage1`
+- **Endpoint**: `POST https://107.174.37.181/api/links/stage1`
 - **Request Format**: `{"url": "https://urlshort.nasirdigitalhub.com/<CODE>"}`
 - **Security Recommendation**: The current VPS endpoint communicates over HTTP. For hardened production environments, it is strongly advised to bind an SSL certificate (e.g. Let's Encrypt) to the VPS host or configure a Cloudflare Tunnel (`cloudflared`) to terminate HTTPS.
 - **Failover**: If the VPS endpoint returns non-200 or times out, the link is saved in D1 with status `failed`, returning HTTP 502 without generating fake short URLs.

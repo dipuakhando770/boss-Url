@@ -350,7 +350,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({ navigate }) => {
                   </div>
                   <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700">
                     <span className="text-slate-400 block mb-1 font-sans font-semibold">Stage 2 VPS API Target:</span>
-                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">http://107.174.37.181/api/links/stage1</span>
+                    <span className="text-emerald-600 dark:text-emerald-400 font-bold">https://107.174.37.181/api/links/stage1</span>
                   </div>
                 </div>
               </div>

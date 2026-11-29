@@ -144,4 +144,4 @@ VALUES
   ('default_package_id', 'pkg_starter', 1729860000000),
   ('allow_registration', 'true', 1729860000000),
   ('stage1_domain', 'https://urlshort.nasirdigitalhub.com', 1729860000000),
-  ('stage2_api_url', 'http://107.174.37.181/api/links/stage1', 1729860000000);
+  ('stage2_api_url', 'https://107.174.37.181/api/links/stage1', 1729860000000);
