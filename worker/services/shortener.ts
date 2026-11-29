@@ -22,7 +22,7 @@ export interface ShortenOptions {
    * fails with an IP-restriction error, the shortener retries via this gateway.
    * Example: https://boss-url.vercel.app/api/proxy/stage2
    * The gateway is a Vercel Node.js function that forwards to the VPS over HTTP.
-   * The final returned URL is still http://107.174.37.181/s1_... — never changed.
+   * The final returned URL is still https://107.174.37.181/s1_... — never changed.
    */
   proxyGatewayUrl?: string;
 }
@@ -232,7 +232,7 @@ export async function processTwoStageShortening(
   // known VPS endpoint when neither is provided.
   const buildVpsEndpointFromBase = (base: string): string => {
     const trimmed = (base || '').trim().replace(/\/+$/, '');
-    if (!trimmed) return 'http://107.174.37.181/api/links/stage1';
+    if (!trimmed) return 'https://107.174.37.181/api/links/stage1';
     return `${trimmed}/api/links/stage1`;
   };
 
@@ -240,7 +240,7 @@ export async function processTwoStageShortening(
     (stage2ApiUrl && stage2ApiUrl.trim()) ||
     (bossVpsApiBaseUrl && bossVpsApiBaseUrl.trim()
       ? buildVpsEndpointFromBase(bossVpsApiBaseUrl)
-      : 'http://107.174.37.181/api/links/stage1');
+      : 'https://107.174.37.181/api/links/stage1');
 
   const primaryResult = await callVpsEndpoint(primaryEndpoint);
   const primaryShortUrl = getShortUrlFromVps(primaryResult.data);
