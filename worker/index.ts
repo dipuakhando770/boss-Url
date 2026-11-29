@@ -62,7 +62,7 @@ export default {
           app: env.APP_NAME || 'Boss URL Shortener SaaS',
           environment: env.ENVIRONMENT || 'production',
           stage1_domain: env.STAGE1_DOMAIN || 'https://urlshort.nasirdigitalhub.com',
-          stage2_api_url: env.STAGE2_API_URL || 'http://107.174.37.180/api/links/stage1',
+          stage2_api_url: env.STAGE2_API_URL || 'http://107.174.37.181/api/links/stage1',
           timestamp: new Date().toISOString(),
         }, 200, corsHeaders);
       }
