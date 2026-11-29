@@ -22,7 +22,7 @@ export interface ShortenOptions {
    * fails with an IP-restriction error, the shortener retries via this gateway.
    * Example: https://boss-url.vercel.app/api/proxy/stage2
    * The gateway is a Vercel Node.js function that forwards to the VPS over HTTP.
-   * The final returned URL is still http://107.174.37.180/s1_... — never changed.
+   * The final returned URL is still http://107.174.37.181/s1_... — never changed.
    */
   proxyGatewayUrl?: string;
 }
@@ -218,7 +218,7 @@ export async function processTwoStageShortening(
   // Fallback: if the runtime blocks direct IP access (CF Error 1003 / Vercel Edge restriction),
   //   retry via the configured HTTPS proxy gateway (Vercel Node.js function).
   //   The gateway forwards to the VPS and returns the exact VPS response unchanged.
-  //   The final_url in the response is ALWAYS http://107.174.37.180/s1_... — never rewritten.
+  //   The final_url in the response is ALWAYS http://107.174.37.181/s1_... — never rewritten.
 
   const getShortUrlFromVps = (data: Stage2ApiResponse | null): string => {
     if (!data) return '';
@@ -232,7 +232,7 @@ export async function processTwoStageShortening(
   // known VPS endpoint when neither is provided.
   const buildVpsEndpointFromBase = (base: string): string => {
     const trimmed = (base || '').trim().replace(/\/+$/, '');
-    if (!trimmed) return 'http://107.174.37.180/api/links/stage1';
+    if (!trimmed) return 'http://107.174.37.181/api/links/stage1';
     return `${trimmed}/api/links/stage1`;
   };
 
@@ -240,7 +240,7 @@ export async function processTwoStageShortening(
     (stage2ApiUrl && stage2ApiUrl.trim()) ||
     (bossVpsApiBaseUrl && bossVpsApiBaseUrl.trim()
       ? buildVpsEndpointFromBase(bossVpsApiBaseUrl)
-      : 'http://107.174.37.180/api/links/stage1');
+      : 'http://107.174.37.181/api/links/stage1');
 
   const primaryResult = await callVpsEndpoint(primaryEndpoint);
   const primaryShortUrl = getShortUrlFromVps(primaryResult.data);
@@ -291,7 +291,7 @@ export async function processTwoStageShortening(
     };
   }
 
-  // 9. Stage 2 Succeeded: Final URL extracted from VPS response (e.g. "http://107.174.37.180/s1_neCUtd")
+  // 9. Stage 2 Succeeded: Final URL extracted from VPS response (e.g. "http://107.174.37.181/s1_neCUtd")
   const stage2Code = stage2ResponseData.stage1_code || (stage2ResponseData as any).short_code || '';
   const stage2Id = stage2ResponseData.stage1_id || (stage2ResponseData as any).id || null;
 
