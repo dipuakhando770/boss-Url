@@ -24,7 +24,7 @@ APP_NAME = "Boss URL Shortener SaaS"
 STAGE1_DOMAIN = "https://urlshort.nasirdigitalhub.com"
 # VPS base URL used to construct the verified Stage 2 endpoint:
 # POST {BOSS_VPS_API_BASE_URL}/api/links/stage1
-BOSS_VPS_API_BASE_URL = "https://107.174.37.180"
+BOSS_VPS_API_BASE_URL = "https://107.174.37.181"
 # Cloudflare Workers CANNOT reach raw IP addresses (CF Error 1003).
 # STAGE2_API_URL points to the Vercel Node.js proxy which CAN reach the VPS over HTTP.
 STAGE2_API_URL = "https://boss-url.vercel.app/api/proxy/stage2"

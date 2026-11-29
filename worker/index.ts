@@ -70,7 +70,7 @@ export default {
       // 5. Short Code Redirect Route (/:code)
       // Matches single path parameter like /s1_XYZ or /ABC123
       const pathSegment = url.pathname.slice(1);
-      const isReservedPath = 
+      const isReservedPath =
         !pathSegment ||
         pathSegment.includes('/') ||
         pathSegment === 'login' ||

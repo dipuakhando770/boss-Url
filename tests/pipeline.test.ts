@@ -37,7 +37,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       originalUrl: 'https://unauthorized-domain.com/landing',
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
-      stage2ApiUrl: 'http://107.174.37.180/api/links/stage1',
+      stage2ApiUrl: 'http://107.174.37.181/api/links/stage1',
     });
 
     expect(res.success).toBe(false);
@@ -61,7 +61,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       originalUrl: 'https://nasirdigitalhub.com/landing',
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
-      stage2ApiUrl: 'http://107.174.37.180/api/links/stage1',
+      stage2ApiUrl: 'http://107.174.37.181/api/links/stage1',
     });
 
     expect(res.success).toBe(false);
@@ -81,7 +81,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
         id: 'lnk_123',
         stage1_code: 'testcode',
         stage1_url: 'https://urlshort.nasirdigitalhub.com/testcode',
-        final_url: 'http://107.174.37.180/s1_xyz789',
+        final_url: 'http://107.174.37.181/s1_xyz789',
         status: 'completed',
       }),
     };
@@ -94,7 +94,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       mode: 'local',
       stage1_id: 88,
       stage1_code: 's1_xyz789',
-      stage1_url: 'http://107.174.37.180/s1_xyz789',
+      stage1_url: 'http://107.174.37.181/s1_xyz789',
       original_url: 'https://urlshort.nasirdigitalhub.com/testcode',
     };
 
@@ -109,17 +109,17 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       customCode: 'testcode',
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
-      stage2ApiUrl: 'http://107.174.37.180/api/links/stage1',
+      stage2ApiUrl: 'http://107.174.37.181/api/links/stage1',
     });
 
     expect(res.success).toBe(true);
-    expect(res.finalUrl).toBe('http://107.174.37.180/s1_xyz789');
+    expect(res.finalUrl).toBe('http://107.174.37.181/s1_xyz789');
     expect(mockDb.createStage1Link).toHaveBeenCalled();
     expect(mockDb.updateStage2Completed).toHaveBeenCalledWith(
       expect.any(String),
       's1_xyz789',
       88,
-      'http://107.174.37.180/s1_xyz789'
+      'http://107.174.37.181/s1_xyz789'
     );
     expect(mockDb.incrementSubscriptionUsage).toHaveBeenCalledWith('sub_test_123');
 
@@ -142,7 +142,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       originalUrl: 'https://nasirdigitalhub.com/campaign-pro',
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
-      stage2ApiUrl: 'http://107.174.37.180/api/links/stage1',
+      stage2ApiUrl: 'http://107.174.37.181/api/links/stage1',
     });
 
     expect(res.success).toBe(false);
@@ -166,7 +166,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
         id: 'lnk_recovered_123',
         stage1_code: 'recovered',
         stage1_url: 'https://urlshort.nasirdigitalhub.com/recovered',
-        final_url: 'http://107.174.37.180/s1_recovered',
+        final_url: 'http://107.174.37.181/s1_recovered',
         status: 'completed',
       }),
     };
@@ -188,7 +188,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
           mode: 'local',
           stage1_id: 99,
           stage1_code: 's1_recovered',
-          stage1_url: 'http://107.174.37.180/s1_recovered',
+          stage1_url: 'http://107.174.37.181/s1_recovered',
           original_url: 'https://urlshort.nasirdigitalhub.com/recovered',
         }),
       });
@@ -200,18 +200,18 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       customCode: 'recovered',
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
-      stage2ApiUrl: 'http://107.174.37.180/api/links/stage1', // raw IP triggering 1003
+      stage2ApiUrl: 'http://107.174.37.181/api/links/stage1', // raw IP triggering 1003
       proxyGatewayUrl: 'https://boss-url.vercel.app/api/proxy/stage2', // HTTPS gateway fallback
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(res.success).toBe(true);
-    expect(res.finalUrl).toBe('http://107.174.37.180/s1_recovered');
+    expect(res.finalUrl).toBe('http://107.174.37.181/s1_recovered');
     expect(mockDb.updateStage2Completed).toHaveBeenCalledWith(
       expect.any(String),
       's1_recovered',
       99,
-      'http://107.174.37.180/s1_recovered'
+      'http://107.174.37.181/s1_recovered'
     );
 
     global.fetch = originalFetch;
