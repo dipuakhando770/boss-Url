@@ -6,16 +6,16 @@
  * (which cannot reach raw IPs due to CF Error 1003) to the VPS backend.
  *
  * Runtime: Node.js serverless (Vercel)
- * Target:  POST http://107.174.37.180/api/links/stage1
+ * Target:  POST http://107.174.37.181/api/links/stage1
  *
  * The VPS returns the final short-link URL in the "stage1_url" field, e.g.:
- *   { "stage1_url": "http://107.174.37.180/s1_neCUtd", ... }
+ *   { "stage1_url": "http://107.174.37.181/s1_neCUtd", ... }
  *
  * This proxy passes the exact VPS response body and status back to the caller.
- * The final short-link domain remains http://107.174.37.180/ at all times.
+ * The final short-link domain remains http://107.174.37.181/ at all times.
  */
 
-const VPS_API_URL = 'http://107.174.37.180/api/links/stage1';
+const VPS_API_URL = 'http://107.174.37.181/api/links/stage1';
 const TIMEOUT_MS = 15000;
 
 /**
@@ -102,7 +102,7 @@ export default async function handler(req, res) {
 
       const req_handle = httpRequest(
         {
-          hostname: '107.174.37.180',
+          hostname: '107.174.37.181',
           port: 80,
           path: '/api/links/stage1',
           method: 'POST',
