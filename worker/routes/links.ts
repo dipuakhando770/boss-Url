@@ -76,6 +76,7 @@ export async function handleLinkRoutes(request: Request, url: URL, db: Database,
         proxyGatewayUrl: env.PROXY_GATEWAY_URL,
         infinityfreeReceiverUrl: env.INFINITYFREE_RECEIVER_URL,
         infinityfreeApiSecret: env.INFINITYFREE_API_SECRET,
+        infinityfreeProxyUrl: env.INFINITYFREE_PROXY_URL || 'https://boss-url.vercel.app/api/proxy/infinityfree',
       });
 
       if (!result.success) {
@@ -89,6 +90,7 @@ export async function handleLinkRoutes(request: Request, url: URL, db: Database,
       return jsonResponse({
         success: true,
         final_url: result.finalUrl,
+        vps_ready_url: result.vpsReadyUrl || result.link?.final_url || result.finalUrl,
         stage1_url: result.link?.stage1_url,
         stage1_code: result.link?.stage1_code,
         stage2_url: result.link?.final_url,

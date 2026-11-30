@@ -1,0 +1,27 @@
+Options -Indexes
+
+# Deny direct access to config and sensitive files
+<FilesMatch "^(config\.php|\.env|\.git)">
+    Require all denied
+</FilesMatch>
+
+# Route /r/CODE and /go/CODE to redirect.php
+RewriteEngine On
+RewriteBase /
+
+# Skip existing files and directories
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# /r/CODE → redirect.php with code as query param
+RewriteRule ^r/([a-zA-Z0-9]{4,16})/?$ redirect.php?code=$1 [L,QSA]
+
+# /go/CODE → redirect.php (same logic)
+RewriteRule ^go/([a-zA-Z0-9]{4,16})/?$ redirect.php?code=$1 [L,QSA]
+
+# Security headers
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "DENY"
+    Header always set X-XSS-Protection "1; mode=block"
+</IfModule>

@@ -191,6 +191,12 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
           stage1_url: 'https://107.174.37.181/s1_recovered',
           original_url: 'https://urlshort.nasirdigitalhub.com/recovered',
         }),
+      })
+      // Third call: InfinityFree proxy attempt (fails gracefully — no proxy configured in this test)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 502,
+        text: async () => JSON.stringify({ ok: false, error: 'InfinityFree proxy not reachable in test' }),
       });
 
     global.fetch = fetchMock;
@@ -202,9 +208,10 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
       stage2ApiUrl: 'https://107.174.37.181/api/links/stage1', // raw IP triggering 1003
       proxyGatewayUrl: 'https://boss-url.vercel.app/api/proxy/stage2', // HTTPS gateway fallback
+      infinityfreeProxyUrl: 'https://boss-url.vercel.app/api/proxy/infinityfree',
     });
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3); // 1=direct(1003), 2=gateway(ok), 3=infinityfree proxy(fail)
     expect(res.success).toBe(true);
     expect(res.finalUrl).toBe('https://107.174.37.181/s1_recovered');
     expect(mockDb.updateStage2Completed).toHaveBeenCalledWith(
@@ -283,7 +290,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
     global.fetch = originalFetch;
   });
 
-  it('successfully forwards to InfinityFree receiver and returns custom domain + encoded URL', async () => {
+  it('successfully forwards to InfinityFree receiver via proxy and returns custom domain + encoded URL', async () => {
     const mockDb: any = {
       getApprovedDomains: vi.fn().mockResolvedValue(['nasirdigitalhub.com']),
       getUserActiveSubscription: vi.fn().mockResolvedValue(dummySub),
@@ -298,9 +305,9 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
         stage1_code: 'infycode',
         stage1_url: 'https://urlshort.nasirdigitalhub.com/infycode',
         final_url: 'https://107.174.37.181/s1_infy',
-        custom_domain_url: 'https://t3.infy.click/r/ABC1234',
-        encoded_url: 'https://t3.infy.click/go/URL_SAFE_TOKEN',
-        custom_domain_code: 'ABC1234',
+        custom_domain_url: 'https://t3.infy.click/r/AbCd1234',
+        encoded_url: 'https://t3%2Einfy%2Eclick/go/AbCd1234',
+        custom_domain_code: 'AbCd1234',
         status: 'completed',
       }),
     };
@@ -320,15 +327,17 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
           original_url: 'https://urlshort.nasirdigitalhub.com/infycode',
         }),
       })
-      // Second call: InfinityFree Receiver API
+      // Second call: InfinityFree Vercel Proxy (which solved AES challenge)
       .mockResolvedValueOnce({
         ok: true,
         text: async () => JSON.stringify({
           ok: true,
-          code: 'ABC1234',
+          message: 'InfinityFree URL created successfully',
+          custom_domain_code: 'AbCd1234',
+          custom_domain_url: 'https://t3.infy.click/r/AbCd1234',
+          encoded_url: 'https://t3%2Einfy%2Eclick/go/AbCd1234',
+          original_url: 'https://nasirdigitalhub.com/campaign-infy',
           stage_one_url: 'https://107.174.37.181/s1_infy',
-          custom_url: 'https://t3.infy.click/r/ABC1234',
-          encoded_url: 'https://t3.infy.click/go/URL_SAFE_TOKEN',
         }),
       });
 
@@ -340,21 +349,83 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
       stage2ApiUrl: 'https://107.174.37.181/api/links/stage1',
-      infinityfreeReceiverUrl: 'https://t3.infy.click/api/receive.php',
-      infinityfreeApiSecret: 'test-secret-123',
+      infinityfreeProxyUrl: 'https://boss-url.vercel.app/api/proxy/infinityfree',
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(res.success).toBe(true);
-    expect(res.encodedUrl).toBe('https://t3.infy.click/go/URL_SAFE_TOKEN');
-    expect(res.customDomainUrl).toBe('https://t3.infy.click/r/ABC1234');
-    expect(res.finalUrl).toBe('https://t3.infy.click/go/URL_SAFE_TOKEN');
+    // finalUrl is the VPS URL (always preserved regardless of InfinityFree outcome)
+    expect(res.finalUrl).toBe('https://107.174.37.181/s1_infy');
+    expect(res.customDomainUrl).toBe('https://t3.infy.click/r/AbCd1234');
+    expect(res.encodedUrl).toBe('https://t3%2Einfy%2Eclick/go/AbCd1234');
+    expect(res.customDomainCode).toBe('AbCd1234');
     expect(mockDb.updateCustomDomainUrls).toHaveBeenCalledWith(
       expect.any(String),
-      'https://t3.infy.click/r/ABC1234',
-      'https://t3.infy.click/go/URL_SAFE_TOKEN',
-      'ABC1234'
+      'https://t3.infy.click/r/AbCd1234',
+      'https://t3%2Einfy%2Eclick/go/AbCd1234',
+      'AbCd1234'
     );
+
+    global.fetch = originalFetch;
+  });
+
+  it('detects InfinityFree AES challenge page and reports it as a proxy error (not success)', async () => {
+    const mockDb: any = {
+      getApprovedDomains: vi.fn().mockResolvedValue(['nasirdigitalhub.com']),
+      getUserActiveSubscription: vi.fn().mockResolvedValue(dummySub),
+      getLinkByStage1Code: vi.fn().mockResolvedValue(null),
+      createStage1Link: vi.fn().mockResolvedValue(undefined),
+      updateStage2Completed: vi.fn().mockResolvedValue(undefined),
+      updateStage2Failed: vi.fn().mockResolvedValue(undefined),
+      updateCustomDomainUrls: vi.fn().mockResolvedValue(undefined),
+      incrementSubscriptionUsage: vi.fn().mockResolvedValue(undefined),
+      getLinkById: vi.fn().mockResolvedValue({
+        id: 'lnk_aes_test',
+        stage1_code: 'aestest',
+        stage1_url: 'https://urlshort.nasirdigitalhub.com/aestest',
+        final_url: 'https://107.174.37.181/s1_aes',
+        status: 'completed',
+      }),
+    };
+
+    const originalFetch = global.fetch;
+    const fetchMock = vi.fn()
+      // VPS call succeeds
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          error: false, success: true, stage1_id: 200,
+          stage1_code: 's1_aes', stage1_url: 'https://107.174.37.181/s1_aes',
+        }),
+      })
+      // InfinityFree proxy returns AES challenge HTML (simulates proxy failure to solve)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 502,
+        text: async () => JSON.stringify({
+          ok: false,
+          error: 'InfinityFree bot-protection challenge persists after solving — hosting may be blocking server IPs',
+        }),
+      });
+
+    global.fetch = fetchMock;
+
+    const res = await processTwoStageShortening(mockDb, {
+      originalUrl: 'https://nasirdigitalhub.com/aes-test',
+      customCode: 'aestest',
+      user: dummyUser,
+      stage1Domain: 'https://urlshort.nasirdigitalhub.com',
+      stage2ApiUrl: 'https://107.174.37.181/api/links/stage1',
+      infinityfreeProxyUrl: 'https://boss-url.vercel.app/api/proxy/infinityfree',
+    });
+
+    // VPS link must remain intact even when InfinityFree fails
+    expect(res.success).toBe(true);
+    expect(res.finalUrl).toBe('https://107.174.37.181/s1_aes');
+    expect(res.customDomainUrl).toBeUndefined();
+    expect(res.encodedUrl).toBeUndefined();
+    expect(res.infinityfreeError).toBeDefined();
+    expect(mockDb.updateCustomDomainUrls).not.toHaveBeenCalled();
 
     global.fetch = originalFetch;
   });
@@ -417,6 +488,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
     expect(res.success).toBe(true);
     expect(res.finalUrl).toBe('https://107.174.37.181/s1_fail');
     expect(res.encodedUrl).toBeUndefined();
+    expect(res.customDomainUrl).toBeUndefined();
     expect(res.infinityfreeError).toContain('Database connection failed');
     expect(mockDb.updateCustomDomainUrls).not.toHaveBeenCalled();
 

@@ -135,6 +135,7 @@ export const api = {
     request<{
       success: boolean;
       final_url: string;
+      vps_ready_url?: string;
       stage1_url: string;
       stage1_code: string;
       stage2_url?: string;

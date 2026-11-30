@@ -34,6 +34,13 @@ export interface Env {
    * NEVER exposed to frontend / browser JavaScript.
    */
   INFINITYFREE_API_SECRET?: string;
+  /**
+   * INFINITYFREE_PROXY_URL — Vercel Node.js proxy that solves the InfinityFree AES
+   * bot-protection challenge and forwards requests to t3.infy.click/api/receive.php.
+   * Required in Cloudflare Workers runtime which cannot solve the JS challenge directly.
+   * Default: https://boss-url.vercel.app/api/proxy/infinityfree
+   */
+  INFINITYFREE_PROXY_URL?: string;
 }
 
 export interface UserRecord {
@@ -153,9 +160,12 @@ export interface Stage2ApiResponse {
 export interface InfinityFreeApiResponse {
   ok: boolean;
   code?: string;
+  custom_domain_code?: string;  // new PHP receiver field name
   stage_one_url?: string;
-  custom_url?: string;
+  custom_url?: string;          // legacy field name
+  custom_domain_url?: string;   // new PHP receiver field name
   encoded_url?: string;
-  error?: string;
+  original_url?: string;
   message?: string;
+  error?: string;
 }

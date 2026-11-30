@@ -34,12 +34,19 @@ export interface ShortenOptions {
    * Optional secret bearer token for InfinityFree receiver authentication
    */
   infinityfreeApiSecret?: string;
+  /**
+   * Optional Vercel proxy URL that handles the InfinityFree AES bot-protection challenge.
+   * Required in Cloudflare Workers runtime which cannot solve the JS challenge directly.
+   * Default: https://boss-url.vercel.app/api/proxy/infinityfree
+   */
+  infinityfreeProxyUrl?: string;
 }
 
 export interface ShortenResult {
   success: boolean;
   link?: LinkRecord;
   finalUrl?: string;
+  vpsReadyUrl?: string;    // Always the VPS-generated URL (never overwritten by InfinityFree)
   customDomainUrl?: string;
   encodedUrl?: string;
   customDomainCode?: string;
@@ -65,6 +72,7 @@ export async function processTwoStageShortening(
     proxyGatewayUrl,
     infinityfreeReceiverUrl,
     infinityfreeApiSecret,
+    infinityfreeProxyUrl,
   } = options;
 
   // 1. Validate destination URL and extract hostname
@@ -367,14 +375,21 @@ export async function processTwoStageShortening(
   let infyCode: string | undefined;
   let infyError: string | undefined;
 
-  const effectiveReceiverUrl = infinityfreeReceiverUrl || (infinityfreeApiSecret ? 'https://t3.infy.click/api/receive.php' : undefined);
+  // Only call InfinityFree when it is explicitly configured:
+  // - infinityfreeProxyUrl is set (Cloudflare Worker routes through Vercel proxy), OR
+  // - infinityfreeApiSecret is set (direct call from Node.js environment)
+  // Do NOT default-call InfinityFree when neither is configured — avoids unexpected side effects.
+  const shouldCallInfinityFree = !!(infinityfreeProxyUrl?.trim() || infinityfreeApiSecret?.trim());
+  const effectiveReceiverUrl = infinityfreeReceiverUrl || 'https://t3.infy.click/api/receive.php';
+  const effectiveProxyUrl = infinityfreeProxyUrl?.trim() || undefined;
 
-  if (effectiveReceiverUrl) {
+  if (shouldCallInfinityFree) {
     const infyRes = await dispatchToInfinityFreeReceiver({
       originalUrl: sanitizedUrl,
       stageOneUrl: finalShortUrl,
       receiverUrl: effectiveReceiverUrl,
       apiSecret: infinityfreeApiSecret,
+      proxyUrl: effectiveProxyUrl,
     });
 
     if (infyRes.success) {
@@ -395,7 +410,10 @@ export async function processTwoStageShortening(
   return {
     success: true,
     link: completedLink || undefined,
-    finalUrl: infyEncodedUrl || finalShortUrl,
+    // finalUrl = VPS Ready URL (always, regardless of InfinityFree outcome)
+    finalUrl: finalShortUrl,
+    // vpsReadyUrl is the explicit VPS output — always the actual VPS short link
+    vpsReadyUrl: finalShortUrl,
     customDomainUrl: infyCustomUrl,
     encodedUrl: infyEncodedUrl,
     customDomainCode: infyCode,
