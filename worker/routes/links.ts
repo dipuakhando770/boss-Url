@@ -155,8 +155,9 @@ export async function handleLinkRoutes(request: Request, url: URL, db: Database,
     const infyRes = await dispatchToInfinityFreeReceiver({
       originalUrl: link.original_url,
       stageOneUrl: vpsStageOneUrl,
-      receiverUrl: env.INFINITYFREE_RECEIVER_URL,
+      receiverUrl: env.INFINITYFREE_RECEIVER_URL || 'https://see.lain.ch/api/receive.php',
       apiSecret: env.INFINITYFREE_API_SECRET,
+      proxyUrl: env.INFINITYFREE_PROXY_URL || 'https://boss-url.vercel.app/api/proxy/infinityfree',
     });
 
     if (!infyRes.success) {

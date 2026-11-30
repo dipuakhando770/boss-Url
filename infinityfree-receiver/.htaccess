@@ -1,13 +1,17 @@
 Options -Indexes
 
-# Deny direct access to config and sensitive files
-<FilesMatch "^(config\.php|\.env|\.git)">
+# Deny direct access to config, SQL schema, and sensitive files
+<FilesMatch "^(config\.php|database\.sql|\.env|\.git)">
     Require all denied
 </FilesMatch>
 
-# Route /r/CODE and /go/CODE to redirect.php
+# Route /r/CODE and /go/CODE to redirect.php, and preserve Authorization header for PHP
 RewriteEngine On
 RewriteBase /
+
+# Ensure Apache passes Authorization: Bearer ... header to PHP ($_SERVER['HTTP_AUTHORIZATION'])
+RewriteCond %{HTTP:Authorization} ^(.*)
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%1]
 
 # Skip existing files and directories
 RewriteCond %{REQUEST_FILENAME} !-f

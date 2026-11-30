@@ -27,7 +27,7 @@ export interface ShortenOptions {
    */
   proxyGatewayUrl?: string;
   /**
-   * Optional receiver URL on InfinityFree PHP hosting (default: https://t3.infy.click/api/receive.php)
+   * Optional receiver URL on InfinityFree PHP hosting (default: https://see.lain.ch/api/receive.php)
    */
   infinityfreeReceiverUrl?: string;
   /**
@@ -380,7 +380,7 @@ export async function processTwoStageShortening(
   // - infinityfreeApiSecret is set (direct call from Node.js environment)
   // Do NOT default-call InfinityFree when neither is configured — avoids unexpected side effects.
   const shouldCallInfinityFree = !!(infinityfreeProxyUrl?.trim() || infinityfreeApiSecret?.trim());
-  const effectiveReceiverUrl = infinityfreeReceiverUrl || 'https://t3.infy.click/api/receive.php';
+  const effectiveReceiverUrl = infinityfreeReceiverUrl || 'https://see.lain.ch/api/receive.php';
   const effectiveProxyUrl = infinityfreeProxyUrl?.trim() || undefined;
 
   if (shouldCallInfinityFree) {

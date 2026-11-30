@@ -29,7 +29,7 @@ define('DB_PASS',   getenv('DB_PASS')     ?: 'your_database_password');
 // ============================================================
 // DOMAIN CONFIGURATION
 // ============================================================
-define('BASE_DOMAIN',   'https://t3.infy.click');
+define('BASE_DOMAIN',   'https://see.lain.ch');
 define('REDIRECT_PATH', '/r/');   // Normal redirect: /r/CODE
 define('ENCODED_PATH',  '/go/');  // Encoded redirect: /go/CODE (same code)
 

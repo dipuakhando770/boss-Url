@@ -25,7 +25,7 @@ export interface Env {
   BOOTSTRAP_SECRET?: string;
   /**
    * INFINITYFREE_RECEIVER_URL — Receiver API endpoint on InfinityFree PHP hosting.
-   * Default: https://t3.infy.click/api/receive.php
+   * Default: https://see.lain.ch/api/receive.php
    */
   INFINITYFREE_RECEIVER_URL?: string;
   /**
@@ -36,7 +36,7 @@ export interface Env {
   INFINITYFREE_API_SECRET?: string;
   /**
    * INFINITYFREE_PROXY_URL — Vercel Node.js proxy that solves the InfinityFree AES
-   * bot-protection challenge and forwards requests to t3.infy.click/api/receive.php.
+   * bot-protection challenge and forwards requests to see.lain.ch/api/receive.php.
    * Required in Cloudflare Workers runtime which cannot solve the JS challenge directly.
    * Default: https://boss-url.vercel.app/api/proxy/infinityfree
    */

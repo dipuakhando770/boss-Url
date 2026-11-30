@@ -502,7 +502,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ navigate }) => {
               {/* Encoded URL browser-compatibility notice */}
               {createdResult.encoded_url && (
                 <p className="text-[10px] text-slate-400 dark:text-slate-500 leading-relaxed px-1">
-                  ⚠ Encoded URLs use percent-encoded hostname dots (e.g. <code>t3%2Einfy%2Eclick</code>).
+                  ⚠ Encoded URLs use percent-encoded hostname dots (e.g. <code>see%2Elain%2Ech</code>).
                   Some browsers may not resolve percent-encoded hostnames. Use the Custom Domain URL for reliable navigation.
                 </p>
               )}

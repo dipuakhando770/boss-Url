@@ -24,7 +24,7 @@ export interface DispatchInfinityFreeResult {
   error?: string;
 }
 
-const DEFAULT_INFINITYFREE_RECEIVER_URL = 'https://t3.infy.click/api/receive.php';
+const DEFAULT_INFINITYFREE_RECEIVER_URL = 'https://see.lain.ch/api/receive.php';
 const DEFAULT_INFY_PROXY_URL = 'https://boss-url.vercel.app/api/proxy/infinityfree';
 const DEFAULT_TIMEOUT_MS = 25000; // InfinityFree is slow; allow 25s for challenge + API
 
@@ -46,7 +46,7 @@ const DEFAULT_TIMEOUT_MS = 25000; // InfinityFree is slow; allow 25s for challen
  *   The INFINITYFREE_API_SECRET is stored in Vercel's environment variables and
  *   is never exposed to the browser or transmitted insecurely.
  *
- * Target: POST https://t3.infy.click/api/receive.php
+ * Target: POST https://see.lain.ch/api/receive.php
  * Headers:
  *   Authorization: Bearer <INFINITYFREE_API_SECRET>
  *   Content-Type: application/json
@@ -61,8 +61,8 @@ const DEFAULT_TIMEOUT_MS = 25000; // InfinityFree is slow; allow 25s for challen
  *     "ok": true,
  *     "message": "InfinityFree URL created successfully",
  *     "custom_domain_code": "AbCd1234",
- *     "custom_domain_url": "https://t3.infy.click/r/AbCd1234",
- *     "encoded_url": "https://t3%2Einfy%2Eclick/go/AbCd1234",
+ *     "custom_domain_url": "https://see.lain.ch/r/AbCd1234",
+ *     "encoded_url": "https://see%2Elain%2Ech/go/AbCd1234",
  *     "original_url": "https://example.com",
  *     "stage_one_url": "https://107.174.37.181/RY639Z"
  *   }

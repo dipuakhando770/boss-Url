@@ -3,7 +3,7 @@
  * Boss URL Shortener — InfinityFree PHP Receiver API
  * File: api/receive.php
  *
- * Endpoint: POST https://t3.infy.click/api/receive.php
+ * Endpoint: POST https://see.lain.ch/api/receive.php
  *
  * Required Headers:
  *   Authorization: Bearer <INFINITYFREE_API_SECRET>
@@ -20,8 +20,8 @@
  *     "ok": true,
  *     "message": "InfinityFree URL created successfully",
  *     "custom_domain_code": "AbCd1234",
- *     "custom_domain_url": "https://t3.infy.click/r/AbCd1234",
- *     "encoded_url": "https://t3%2Einfy%2Eclick/go/AbCd1234",
+ *     "custom_domain_url": "https://see.lain.ch/r/AbCd1234",
+ *     "encoded_url": "https://see%2Elain%2Ech/go/AbCd1234",
  *     "original_url": "https://example.com",
  *     "stage_one_url": "https://107.174.37.181/RY639Z"
  *   }
@@ -74,7 +74,16 @@ if (strpos($content_type, 'application/json') === false) {
 // ============================================================
 // Bearer token authentication
 // ============================================================
-$auth_header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$auth_header = $_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '';
+if (empty($auth_header) && function_exists('apache_request_headers')) {
+    $req_headers = apache_request_headers();
+    foreach ($req_headers as $h_name => $h_val) {
+        if (strcasecmp($h_name, 'Authorization') === 0) {
+            $auth_header = $h_val;
+            break;
+        }
+    }
+}
 if (!preg_match('/^Bearer\s+(.+)$/i', $auth_header, $auth_matches)) {
     respond(['ok' => false, 'error' => 'Missing Authorization header'], 401);
 }
@@ -210,10 +219,10 @@ function generate_code(int $length = 8): string {
 }
 
 function build_encoded_url(string $code): string {
-    // Encode hostname dots: t3.infy.click → t3%2Einfy%2Eclick
+    // Encode hostname dots: see.lain.ch → see%2Elain%2Ech
     // Path remains unencoded: /go/CODE
-    $base = BASE_DOMAIN;  // https://t3.infy.click
-    $host = parse_url($base, PHP_URL_HOST);  // t3.infy.click
+    $base = BASE_DOMAIN;  // https://see.lain.ch
+    $host = parse_url($base, PHP_URL_HOST);  // see.lain.ch
     $scheme = parse_url($base, PHP_URL_SCHEME);  // https
     $encoded_host = str_replace('.', '%2E', $host);
     return $scheme . '://' . $encoded_host . ENCODED_PATH . $code;

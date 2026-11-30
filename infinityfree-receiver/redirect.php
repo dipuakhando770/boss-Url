@@ -4,8 +4,8 @@
  * File: r/index.php
  *
  * Routes:
- *   GET https://t3.infy.click/r/CODE → 302 to stage_one_url
- *   GET https://t3.infy.click/go/CODE → 302 to stage_one_url (same record)
+ *   GET https://see.lain.ch/r/CODE → 302 to stage_one_url
+ *   GET https://see.lain.ch/go/CODE → 302 to stage_one_url (same record)
  */
 
 error_reporting(0);

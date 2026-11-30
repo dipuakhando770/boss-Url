@@ -305,8 +305,8 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
         stage1_code: 'infycode',
         stage1_url: 'https://urlshort.nasirdigitalhub.com/infycode',
         final_url: 'https://107.174.37.181/s1_infy',
-        custom_domain_url: 'https://t3.infy.click/r/AbCd1234',
-        encoded_url: 'https://t3%2Einfy%2Eclick/go/AbCd1234',
+        custom_domain_url: 'https://see.lain.ch/r/AbCd1234',
+        encoded_url: 'https://see%2Elain%2Ech/go/AbCd1234',
         custom_domain_code: 'AbCd1234',
         status: 'completed',
       }),
@@ -334,8 +334,8 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
           ok: true,
           message: 'InfinityFree URL created successfully',
           custom_domain_code: 'AbCd1234',
-          custom_domain_url: 'https://t3.infy.click/r/AbCd1234',
-          encoded_url: 'https://t3%2Einfy%2Eclick/go/AbCd1234',
+          custom_domain_url: 'https://see.lain.ch/r/AbCd1234',
+          encoded_url: 'https://see%2Elain%2Ech/go/AbCd1234',
           original_url: 'https://nasirdigitalhub.com/campaign-infy',
           stage_one_url: 'https://107.174.37.181/s1_infy',
         }),
@@ -356,13 +356,13 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
     expect(res.success).toBe(true);
     // finalUrl is the VPS URL (always preserved regardless of InfinityFree outcome)
     expect(res.finalUrl).toBe('https://107.174.37.181/s1_infy');
-    expect(res.customDomainUrl).toBe('https://t3.infy.click/r/AbCd1234');
-    expect(res.encodedUrl).toBe('https://t3%2Einfy%2Eclick/go/AbCd1234');
+    expect(res.customDomainUrl).toBe('https://see.lain.ch/r/AbCd1234');
+    expect(res.encodedUrl).toBe('https://see%2Elain%2Ech/go/AbCd1234');
     expect(res.customDomainCode).toBe('AbCd1234');
     expect(mockDb.updateCustomDomainUrls).toHaveBeenCalledWith(
       expect.any(String),
-      'https://t3.infy.click/r/AbCd1234',
-      'https://t3%2Einfy%2Eclick/go/AbCd1234',
+      'https://see.lain.ch/r/AbCd1234',
+      'https://see%2Elain%2Ech/go/AbCd1234',
       'AbCd1234'
     );
 
@@ -479,7 +479,7 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
       user: dummyUser,
       stage1Domain: 'https://urlshort.nasirdigitalhub.com',
       stage2ApiUrl: 'https://107.174.37.181/api/links/stage1',
-      infinityfreeReceiverUrl: 'https://t3.infy.click/api/receive.php',
+      infinityfreeReceiverUrl: 'https://see.lain.ch/api/receive.php',
       infinityfreeApiSecret: 'test-secret-123',
     });
 

@@ -23,16 +23,16 @@
  *   - Validates JSON response from InfinityFree PHP receiver
  *   - Rejects HTML challenge pages as authentication failures
  *   - Applies 20s timeout
- *   - Restricts forwarded target URLs to t3.infy.click only
+ *   - Restricts forwarded target URLs to see.lain.ch only
  *   - Cookie cached in process memory for 5 hours (InfinityFree sets 6-hour max-age)
  *
  * Runtime: Node.js serverless (Vercel)
- * Target:  POST https://t3.infy.click/api/receive.php
+ * Target:  POST https://see.lain.ch/api/receive.php
  */
 
 import { createDecipheriv } from 'node:crypto';
 
-const INFY_BASE = 'https://t3.infy.click';
+const INFY_BASE = 'https://see.lain.ch';
 const INFY_RECEIVER_PATH = '/api/receive.php';
 const TIMEOUT_MS = 20000;
 

@@ -33,10 +33,10 @@ ADMIN_PATH = "/nachid/admin"
 ENVIRONMENT = "production"
 NODE_ENV = "production"
 # InfinityFree External Receiver API endpoint
-INFINITYFREE_RECEIVER_URL = "https://t3.infy.click/api/receive.php"
+INFINITYFREE_RECEIVER_URL = "https://see.lain.ch/api/receive.php"
 # InfinityFree AES challenge-solving Vercel proxy
 # This proxy handles InfinityFree's bot-protection challenge page automatically
 INFINITYFREE_PROXY_URL = "https://boss-url.vercel.app/api/proxy/infinityfree"
 # INFINITYFREE_API_SECRET should be stored as a secret:
-# wrangler secret put 0a386ef9273e861feb60c5572a5024c329f09c06e4bf50f6990f77c5199a7756
+# wrangler secret put INFINITYFREE_API_SECRET
 
