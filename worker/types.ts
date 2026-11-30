@@ -23,6 +23,17 @@ export interface Env {
   ENVIRONMENT?: string;
   JWT_SECRET?: string;
   BOOTSTRAP_SECRET?: string;
+  /**
+   * INFINITYFREE_RECEIVER_URL — Receiver API endpoint on InfinityFree PHP hosting.
+   * Default: https://t3.infy.click/api/receive.php
+   */
+  INFINITYFREE_RECEIVER_URL?: string;
+  /**
+   * INFINITYFREE_API_SECRET — Shared secret bearer token for InfinityFree API authorization.
+   * Transmitted securely server-side: `Authorization: Bearer <SECRET>`
+   * NEVER exposed to frontend / browser JavaScript.
+   */
+  INFINITYFREE_API_SECRET?: string;
 }
 
 export interface UserRecord {
@@ -86,6 +97,9 @@ export interface LinkRecord {
   stage2_code: string | null;
   stage2_id: number | null;
   final_url: string | null;
+  custom_domain_url?: string | null;
+  encoded_url?: string | null;
+  custom_domain_code?: string | null;
   title: string | null;
   status: 'pending' | 'completed' | 'failed' | 'disabled';
   clicks_count: number;
@@ -134,4 +148,14 @@ export interface Stage2ApiResponse {
   stage1_code?: string;
   stage1_url?: string;
   original_url?: string;
+}
+
+export interface InfinityFreeApiResponse {
+  ok: boolean;
+  code?: string;
+  stage_one_url?: string;
+  custom_url?: string;
+  encoded_url?: string;
+  error?: string;
+  message?: string;
 }

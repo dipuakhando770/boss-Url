@@ -216,4 +216,144 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
 
     global.fetch = originalFetch;
   });
+
+  it('successfully forwards to InfinityFree receiver and returns custom domain + encoded URL', async () => {
+    const mockDb: any = {
+      getApprovedDomains: vi.fn().mockResolvedValue(['nasirdigitalhub.com']),
+      getUserActiveSubscription: vi.fn().mockResolvedValue(dummySub),
+      getLinkByStage1Code: vi.fn().mockResolvedValue(null),
+      createStage1Link: vi.fn().mockResolvedValue(undefined),
+      updateStage2Completed: vi.fn().mockResolvedValue(undefined),
+      updateStage2Failed: vi.fn().mockResolvedValue(undefined),
+      updateCustomDomainUrls: vi.fn().mockResolvedValue(undefined),
+      incrementSubscriptionUsage: vi.fn().mockResolvedValue(undefined),
+      getLinkById: vi.fn().mockResolvedValue({
+        id: 'lnk_infy_123',
+        stage1_code: 'infycode',
+        stage1_url: 'https://urlshort.nasirdigitalhub.com/infycode',
+        final_url: 'https://107.174.37.181/s1_infy',
+        custom_domain_url: 'https://t3.infy.click/r/ABC1234',
+        encoded_url: 'https://t3.infy.click/go/URL_SAFE_TOKEN',
+        custom_domain_code: 'ABC1234',
+        status: 'completed',
+      }),
+    };
+
+    const originalFetch = global.fetch;
+    const fetchMock = vi.fn()
+      // First call: VPS Stage 2 API
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          error: false,
+          success: true,
+          mode: 'local',
+          stage1_id: 101,
+          stage1_code: 's1_infy',
+          stage1_url: 'https://107.174.37.181/s1_infy',
+          original_url: 'https://urlshort.nasirdigitalhub.com/infycode',
+        }),
+      })
+      // Second call: InfinityFree Receiver API
+      .mockResolvedValueOnce({
+        ok: true,
+        text: async () => JSON.stringify({
+          ok: true,
+          code: 'ABC1234',
+          stage_one_url: 'https://107.174.37.181/s1_infy',
+          custom_url: 'https://t3.infy.click/r/ABC1234',
+          encoded_url: 'https://t3.infy.click/go/URL_SAFE_TOKEN',
+        }),
+      });
+
+    global.fetch = fetchMock;
+
+    const res = await processTwoStageShortening(mockDb, {
+      originalUrl: 'https://nasirdigitalhub.com/campaign-infy',
+      customCode: 'infycode',
+      user: dummyUser,
+      stage1Domain: 'https://urlshort.nasirdigitalhub.com',
+      stage2ApiUrl: 'https://107.174.37.181/api/links/stage1',
+      infinityfreeReceiverUrl: 'https://t3.infy.click/api/receive.php',
+      infinityfreeApiSecret: 'test-secret-123',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res.success).toBe(true);
+    expect(res.encodedUrl).toBe('https://t3.infy.click/go/URL_SAFE_TOKEN');
+    expect(res.customDomainUrl).toBe('https://t3.infy.click/r/ABC1234');
+    expect(res.finalUrl).toBe('https://t3.infy.click/go/URL_SAFE_TOKEN');
+    expect(mockDb.updateCustomDomainUrls).toHaveBeenCalledWith(
+      expect.any(String),
+      'https://t3.infy.click/r/ABC1234',
+      'https://t3.infy.click/go/URL_SAFE_TOKEN',
+      'ABC1234'
+    );
+
+    global.fetch = originalFetch;
+  });
+
+  it('preserves Stage One URL and reports error when InfinityFree receiver fails', async () => {
+    const mockDb: any = {
+      getApprovedDomains: vi.fn().mockResolvedValue(['nasirdigitalhub.com']),
+      getUserActiveSubscription: vi.fn().mockResolvedValue(dummySub),
+      getLinkByStage1Code: vi.fn().mockResolvedValue(null),
+      createStage1Link: vi.fn().mockResolvedValue(undefined),
+      updateStage2Completed: vi.fn().mockResolvedValue(undefined),
+      updateStage2Failed: vi.fn().mockResolvedValue(undefined),
+      updateCustomDomainUrls: vi.fn().mockResolvedValue(undefined),
+      incrementSubscriptionUsage: vi.fn().mockResolvedValue(undefined),
+      getLinkById: vi.fn().mockResolvedValue({
+        id: 'lnk_infy_fail',
+        stage1_code: 's1fail',
+        stage1_url: 'https://urlshort.nasirdigitalhub.com/s1fail',
+        final_url: 'https://107.174.37.181/s1_fail',
+        status: 'completed',
+      }),
+    };
+
+    const originalFetch = global.fetch;
+    const fetchMock = vi.fn()
+      // First call: VPS Stage 2 API succeeds
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          error: false,
+          success: true,
+          mode: 'local',
+          stage1_id: 102,
+          stage1_code: 's1_fail',
+          stage1_url: 'https://107.174.37.181/s1_fail',
+          original_url: 'https://urlshort.nasirdigitalhub.com/s1fail',
+        }),
+      })
+      // Second call: InfinityFree Receiver API fails (500 or timeout)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        text: async () => JSON.stringify({ ok: false, error: 'Database connection failed on InfinityFree' }),
+      });
+
+    global.fetch = fetchMock;
+
+    const res = await processTwoStageShortening(mockDb, {
+      originalUrl: 'https://nasirdigitalhub.com/campaign-fail',
+      customCode: 's1fail',
+      user: dummyUser,
+      stage1Domain: 'https://urlshort.nasirdigitalhub.com',
+      stage2ApiUrl: 'https://107.174.37.181/api/links/stage1',
+      infinityfreeReceiverUrl: 'https://t3.infy.click/api/receive.php',
+      infinityfreeApiSecret: 'test-secret-123',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // VPS short link must be preserved
+    expect(res.success).toBe(true);
+    expect(res.finalUrl).toBe('https://107.174.37.181/s1_fail');
+    expect(res.encodedUrl).toBeUndefined();
+    expect(res.infinityfreeError).toContain('Database connection failed');
+    expect(mockDb.updateCustomDomainUrls).not.toHaveBeenCalled();
+
+    global.fetch = originalFetch;
+  });
 });

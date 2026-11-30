@@ -2,6 +2,7 @@ import { Database } from '../db';
 import { extractAndValidateHostname, isDomainApproved } from './domain';
 import { generateShortCode } from './crypto';
 import { LinkRecord, Stage2ApiResponse, UserRecord } from '../types';
+import { dispatchToInfinityFreeReceiver } from './infinityfree';
 
 export interface ShortenOptions {
   originalUrl: string;
@@ -25,12 +26,24 @@ export interface ShortenOptions {
    * The final returned URL is still https://107.174.37.181/s1_... — never changed.
    */
   proxyGatewayUrl?: string;
+  /**
+   * Optional receiver URL on InfinityFree PHP hosting (default: https://t3.infy.click/api/receive.php)
+   */
+  infinityfreeReceiverUrl?: string;
+  /**
+   * Optional secret bearer token for InfinityFree receiver authentication
+   */
+  infinityfreeApiSecret?: string;
 }
 
 export interface ShortenResult {
   success: boolean;
   link?: LinkRecord;
   finalUrl?: string;
+  customDomainUrl?: string;
+  encodedUrl?: string;
+  customDomainCode?: string;
+  infinityfreeError?: string;
   error?: string;
   errorCode?: string;
   banglaMessage?: string;
@@ -41,7 +54,18 @@ export async function processTwoStageShortening(
   db: Database,
   options: ShortenOptions
 ): Promise<ShortenResult> {
-  const { originalUrl, customCode, title, user, stage1Domain, stage2ApiUrl, bossVpsApiBaseUrl, proxyGatewayUrl } = options;
+  const {
+    originalUrl,
+    customCode,
+    title,
+    user,
+    stage1Domain,
+    stage2ApiUrl,
+    bossVpsApiBaseUrl,
+    proxyGatewayUrl,
+    infinityfreeReceiverUrl,
+    infinityfreeApiSecret,
+  } = options;
 
   // 1. Validate destination URL and extract hostname
   let hostname: string;
@@ -299,12 +323,45 @@ export async function processTwoStageShortening(
   // Increment user subscription quota usage
   await db.incrementSubscriptionUsage(subscription.id);
 
+  // 10. Step 3: Dispatch to external InfinityFree receiver if configured
+  let infyCustomUrl: string | undefined;
+  let infyEncodedUrl: string | undefined;
+  let infyCode: string | undefined;
+  let infyError: string | undefined;
+
+  const effectiveReceiverUrl = infinityfreeReceiverUrl || (infinityfreeApiSecret ? 'https://t3.infy.click/api/receive.php' : undefined);
+
+  if (effectiveReceiverUrl) {
+    const infyRes = await dispatchToInfinityFreeReceiver({
+      originalUrl: sanitizedUrl,
+      stageOneUrl: finalShortUrl,
+      receiverUrl: effectiveReceiverUrl,
+      apiSecret: infinityfreeApiSecret,
+    });
+
+    if (infyRes.success) {
+      infyCustomUrl = infyRes.customUrl;
+      infyEncodedUrl = infyRes.encodedUrl;
+      infyCode = infyRes.code;
+      if (typeof db.updateCustomDomainUrls === 'function') {
+        await db.updateCustomDomainUrls(linkId, infyCustomUrl || '', infyEncodedUrl || '', infyCode);
+      }
+    } else {
+      infyError = infyRes.error;
+      console.warn(`[infinityfree] Receiver step failed for link ${linkId}: ${infyRes.error}`);
+    }
+  }
+
   const completedLink = await db.getLinkById(linkId);
 
   return {
     success: true,
     link: completedLink || undefined,
-    finalUrl: finalShortUrl,
+    finalUrl: infyEncodedUrl || finalShortUrl,
+    customDomainUrl: infyCustomUrl,
+    encodedUrl: infyEncodedUrl,
+    customDomainCode: infyCode,
+    infinityfreeError: infyError,
     status: 201,
   };
 }

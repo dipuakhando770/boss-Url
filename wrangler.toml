@@ -32,4 +32,8 @@ PROXY_GATEWAY_URL = "https://boss-url.vercel.app/api/proxy/stage2"
 ADMIN_PATH = "/nachid/admin"
 ENVIRONMENT = "production"
 NODE_ENV = "production"
+# InfinityFree External Receiver API endpoint
+INFINITYFREE_RECEIVER_URL = "https://t3.infy.click/api/receive.php"
+# INFINITYFREE_API_SECRET should be stored as a secret:
+# wrangler secret put INFINITYFREE_API_SECRET
 

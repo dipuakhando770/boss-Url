@@ -30,11 +30,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [banglaAlert, setBanglaAlert] = useState<string | null>(null);
   const [successResult, setSuccessResult] = useState<{
+    link_id?: string;
     final_url: string;
     stage1_url: string;
     stage1_code: string;
+    stage2_url?: string;
+    custom_domain_url?: string;
+    encoded_url?: string;
+    custom_domain_code?: string;
+    infinityfree_error?: string;
   } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [retryingReceiver, setRetryingReceiver] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [checkerOpen, setCheckerOpen] = useState(false);
 
   const handleShorten = async (e: React.FormEvent) => {
@@ -42,6 +50,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
     setErrorMsg(null);
     setBanglaAlert(null);
     setSuccessResult(null);
+    setRetryError(null);
 
     if (!user) {
       // Prompt user to login or register
@@ -63,9 +72,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
       });
 
       setSuccessResult({
+        link_id: res.link?.id,
         final_url: res.final_url,
         stage1_url: res.stage1_url,
         stage1_code: res.stage1_code,
+        stage2_url: res.stage2_url || res.link?.final_url,
+        custom_domain_url: res.custom_domain_url || res.link?.custom_domain_url,
+        encoded_url: res.encoded_url || res.link?.encoded_url,
+        custom_domain_code: res.custom_domain_code || res.link?.custom_domain_code,
+        infinityfree_error: res.infinityfree_error,
       });
       setUrlInput('');
       setCustomCode('');
@@ -83,10 +98,31 @@ export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
     }
   };
 
-  const copyToClipboard = (text: string) => {
+  const handleRetryReceiver = async () => {
+    if (!successResult?.link_id) return;
+    setRetryingReceiver(true);
+    setRetryError(null);
+    try {
+      const res = await api.retryCustomDomain(successResult.link_id);
+      setSuccessResult(prev => prev ? {
+        ...prev,
+        custom_domain_url: res.custom_domain_url,
+        encoded_url: res.encoded_url,
+        custom_domain_code: res.custom_domain_code,
+        infinityfree_error: undefined,
+        final_url: res.encoded_url || prev.final_url,
+      } : null);
+    } catch (err: unknown) {
+      setRetryError(err instanceof Error ? err.message : 'InfinityFree receiver retry failed');
+    } finally {
+      setRetryingReceiver(false);
+    }
+  };
+
+  const copyToClipboard = (text: string, key: string) => {
     navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopiedKey(key);
+    setTimeout(() => setCopiedKey(null), 2000);
   };
 
   return (
@@ -206,23 +242,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
                   </span>
                   <div className="flex items-center gap-2 text-[10px]">
                     <span className="px-2 py-0.5 rounded-full bg-emerald-200/80 dark:bg-emerald-800 text-emerald-800 dark:text-emerald-200 font-semibold">
-                      {t.stage2Badge}
+                      {successResult.encoded_url ? 'InfinityFree Encoded URL' : t.stage2Badge}
                     </span>
                   </div>
                 </div>
 
-                {/* Primary Short Link Box */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80">
+                {/* Primary Final URL Box */}
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800/80 mb-4">
                   <div className="font-mono text-base sm:text-lg font-bold text-boss-600 dark:text-boss-400 truncate w-full sm:w-auto">
                     {successResult.final_url}
                   </div>
                   <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                     <button
-                      onClick={() => copyToClipboard(successResult.final_url)}
+                      type="button"
+                      onClick={() => copyToClipboard(successResult.final_url, 'primary')}
                       className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-all"
                     >
-                      {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                      <span>{copied ? t.copied : t.copyLink}</span>
+                      {copiedKey === 'primary' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                      <span>{copiedKey === 'primary' ? t.copied : t.copyLink}</span>
                     </button>
                     <a
                       href={successResult.final_url}
@@ -236,9 +273,133 @@ export const LandingPage: React.FC<LandingPageProps> = ({ navigate }) => {
                   </div>
                 </div>
 
+                {/* Custom Domain Results Section */}
+                <div className="space-y-3 pt-3 border-t border-emerald-200/70 dark:border-emerald-800/70">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Custom Domain Results
+                  </h4>
+
+                  {/* Stage One URL */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-emerald-100 dark:border-emerald-900 text-xs">
+                    <div className="min-w-0">
+                      <span className="text-[10px] font-semibold uppercase text-slate-400 block">Stage One URL</span>
+                      <span className="font-mono font-medium text-slate-800 dark:text-slate-200 truncate block">
+                        {successResult.stage2_url || successResult.stage1_url}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                      <button
+                        type="button"
+                        onClick={() => copyToClipboard(successResult.stage2_url || successResult.stage1_url, 'stage1')}
+                        className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 font-semibold text-[11px] flex items-center gap-1 transition-all"
+                      >
+                        {copiedKey === 'stage1' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                        <span>{copiedKey === 'stage1' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                      <a
+                        href={successResult.stage2_url || successResult.stage1_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-boss-600 transition-colors"
+                        title="Open Stage One link"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    </div>
+                  </div>
+
+                  {/* Custom Domain URL */}
+                  {successResult.custom_domain_url && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-emerald-100 dark:border-emerald-900 text-xs">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-semibold uppercase text-slate-400 block">Custom Domain URL</span>
+                        <span className="font-mono font-medium text-slate-800 dark:text-slate-200 truncate block">
+                          {successResult.custom_domain_url}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(successResult.custom_domain_url!, 'custom_domain')}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 font-semibold text-[11px] flex items-center gap-1 transition-all"
+                        >
+                          {copiedKey === 'custom_domain' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedKey === 'custom_domain' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                        <a
+                          href={successResult.custom_domain_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-boss-600 transition-colors"
+                          title="Open Custom Domain link"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Encoded Custom Domain URL */}
+                  {successResult.encoded_url && (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-white/70 dark:bg-slate-900/60 border border-emerald-100 dark:border-emerald-900 text-xs">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-semibold uppercase text-emerald-600 dark:text-emerald-400 block">Encoded Custom Domain URL</span>
+                        <span className="font-mono font-medium text-boss-600 dark:text-boss-400 truncate block">
+                          {successResult.encoded_url}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                        <button
+                          type="button"
+                          onClick={() => copyToClipboard(successResult.encoded_url!, 'encoded')}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 font-semibold text-[11px] flex items-center gap-1 transition-all"
+                        >
+                          {copiedKey === 'encoded' ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          <span>{copiedKey === 'encoded' ? 'Copied' : 'Copy'}</span>
+                        </button>
+                        <a
+                          href={successResult.encoded_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-boss-600 transition-colors"
+                          title="Open Encoded link"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* InfinityFree Failure & Retry State */}
+                  {(!successResult.encoded_url && (successResult.infinityfree_error || retryError)) && (
+                    <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs space-y-2">
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+                        <div className="space-y-1">
+                          <p className="font-semibold">Stage One URL is ready, but InfinityFree receiver was unavailable:</p>
+                          <p className="text-[11px] opacity-90">{retryError || successResult.infinityfree_error}</p>
+                        </div>
+                      </div>
+                      <div className="pt-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={handleRetryReceiver}
+                          disabled={retryingReceiver}
+                          className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-all disabled:opacity-50"
+                        >
+                          {retryingReceiver ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldCheck className="w-3.5 h-3.5" />}
+                          <span>{retryingReceiver ? 'Connecting...' : 'Retry Custom Domain'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+
                 {/* Pipeline Flow details */}
-                <div className="mt-3 pt-3 border-t border-emerald-200/60 dark:border-emerald-800/60 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <span>Stage 1: <code className="text-emerald-700 dark:text-emerald-300 font-mono">{successResult.stage1_url}</code></span>
+                <div className="mt-4 pt-3 border-t border-emerald-200/60 dark:border-emerald-800/60 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>Cloudflare Stage 1: <code className="text-emerald-700 dark:text-emerald-300 font-mono">{successResult.stage1_url}</code></span>
                   <span>Code: <code className="text-emerald-700 dark:text-emerald-300 font-mono">{successResult.stage1_code}</code></span>
                 </div>
               </div>

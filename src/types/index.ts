@@ -29,6 +29,9 @@ export interface ShortLink {
   stage2_code: string | null;
   stage2_id: number | null;
   final_url: string | null;
+  custom_domain_url?: string | null;
+  encoded_url?: string | null;
+  custom_domain_code?: string | null;
   title: string | null;
   status: 'pending' | 'completed' | 'failed' | 'disabled';
   clicks_count: number;

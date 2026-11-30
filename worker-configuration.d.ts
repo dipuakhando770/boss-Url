@@ -6,6 +6,8 @@ interface Env {
 	STAGE2_API_URL: "https://107.174.37.181/api/links/stage1";
 	ADMIN_PATH: "/nachid/admin";
 	ENVIRONMENT: "production";
+	INFINITYFREE_RECEIVER_URL?: string;
+	INFINITYFREE_API_SECRET?: string;
 	DB: D1Database;
 	ASSETS: Fetcher;
 }

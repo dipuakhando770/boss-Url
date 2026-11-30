@@ -2,6 +2,7 @@ import { Database } from '../db';
 import { authenticateUser, jsonResponse } from './auth';
 import { processTwoStageShortening } from '../services/shortener';
 import { extractAndValidateHostname, isDomainApproved } from '../services/domain';
+import { dispatchToInfinityFreeReceiver } from '../services/infinityfree';
 import { Env } from '../types';
 
 export async function handleLinkRoutes(request: Request, url: URL, db: Database, env: Env): Promise<Response> {
@@ -73,6 +74,8 @@ export async function handleLinkRoutes(request: Request, url: URL, db: Database,
         stage2ApiUrl,
         bossVpsApiBaseUrl,
         proxyGatewayUrl: env.PROXY_GATEWAY_URL,
+        infinityfreeReceiverUrl: env.INFINITYFREE_RECEIVER_URL,
+        infinityfreeApiSecret: env.INFINITYFREE_API_SECRET,
       });
 
       if (!result.success) {
@@ -88,6 +91,11 @@ export async function handleLinkRoutes(request: Request, url: URL, db: Database,
         final_url: result.finalUrl,
         stage1_url: result.link?.stage1_url,
         stage1_code: result.link?.stage1_code,
+        stage2_url: result.link?.final_url,
+        custom_domain_url: result.customDomainUrl || result.link?.custom_domain_url,
+        encoded_url: result.encodedUrl || result.link?.encoded_url,
+        custom_domain_code: result.customDomainCode || result.link?.custom_domain_code,
+        infinityfree_error: result.infinityfreeError,
         link: result.link,
       }, 201);
     } catch (err: unknown) {
@@ -128,7 +136,47 @@ export async function handleLinkRoutes(request: Request, url: URL, db: Database,
     });
   }
 
-  // 5. DELETE /api/links/:id
+  // 5. POST /api/links/:id/retry-custom-domain (Retry dispatching to InfinityFree receiver)
+  const retryMatch = path.match(/^\/api\/links\/([a-zA-Z0-9_-]+)\/retry-custom-domain$/);
+  if (retryMatch && method === 'POST') {
+    const linkId = retryMatch[1];
+    const link = await db.getLinkById(linkId);
+    if (!link || (link.user_id !== auth.user.id && auth.user.role !== 'admin')) {
+      return jsonResponse({ error: 'Link not found' }, 404);
+    }
+
+    const vpsStageOneUrl = link.final_url || link.stage1_url;
+    if (!vpsStageOneUrl) {
+      return jsonResponse({ error: 'Link does not have a valid generated URL to forward to receiver' }, 400);
+    }
+
+    const infyRes = await dispatchToInfinityFreeReceiver({
+      originalUrl: link.original_url,
+      stageOneUrl: vpsStageOneUrl,
+      receiverUrl: env.INFINITYFREE_RECEIVER_URL,
+      apiSecret: env.INFINITYFREE_API_SECRET,
+    });
+
+    if (!infyRes.success) {
+      return jsonResponse({
+        error: infyRes.error || 'InfinityFree receiver failed',
+        errorCode: 'INFINITYFREE_RECEIVER_FAILED',
+      }, 502);
+    }
+
+    await db.updateCustomDomainUrls(linkId, infyRes.customUrl || '', infyRes.encodedUrl || '', infyRes.code);
+    const updatedLink = await db.getLinkById(linkId);
+
+    return jsonResponse({
+      success: true,
+      custom_domain_url: infyRes.customUrl,
+      encoded_url: infyRes.encodedUrl,
+      custom_domain_code: infyRes.code,
+      link: updatedLink,
+    });
+  }
+
+  // 6. DELETE /api/links/:id
   const deleteMatch = path.match(/^\/api\/links\/([a-zA-Z0-9_-]+)$/);
   if (deleteMatch && method === 'DELETE') {
     const linkId = deleteMatch[1];

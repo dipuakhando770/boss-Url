@@ -132,9 +132,31 @@ export const api = {
     }),
 
   shortenLink: (payload: { url: string; custom_code?: string; title?: string }) =>
-    request<{ success: boolean; final_url: string; stage1_url: string; stage1_code: string; link: any }>('/links/shorten', {
+    request<{
+      success: boolean;
+      final_url: string;
+      stage1_url: string;
+      stage1_code: string;
+      stage2_url?: string;
+      custom_domain_url?: string;
+      encoded_url?: string;
+      custom_domain_code?: string;
+      infinityfree_error?: string;
+      link: any;
+    }>('/links/shorten', {
       method: 'POST',
       body: JSON.stringify(payload),
+    }),
+
+  retryCustomDomain: (id: string) =>
+    request<{
+      success: boolean;
+      custom_domain_url?: string;
+      encoded_url?: string;
+      custom_domain_code?: string;
+      link: any;
+    }>(`/links/${id}/retry-custom-domain`, {
+      method: 'POST',
     }),
 
   getLinks: (params?: { q?: string; page?: number; limit?: number }) => {

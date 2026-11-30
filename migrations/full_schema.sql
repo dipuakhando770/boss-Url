@@ -67,6 +67,9 @@ CREATE TABLE IF NOT EXISTS links (
   stage2_code TEXT,
   stage2_id INTEGER,
   final_url TEXT,
+  custom_domain_url TEXT,
+  encoded_url TEXT,
+  custom_domain_code TEXT,
   title TEXT,
   status TEXT NOT NULL DEFAULT 'pending', -- 'pending' | 'completed' | 'failed' | 'disabled'
   clicks_count INTEGER NOT NULL DEFAULT 0,

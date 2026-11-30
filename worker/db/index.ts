@@ -70,6 +70,9 @@ CREATE TABLE IF NOT EXISTS links (
   stage2_code TEXT,
   stage2_id INTEGER,
   final_url TEXT,
+  custom_domain_url TEXT,
+  encoded_url TEXT,
+  custom_domain_code TEXT,
   title TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
   clicks_count INTEGER NOT NULL DEFAULT 0,
@@ -141,6 +144,16 @@ export class Database {
       if (this.db && typeof this.db.exec === 'function') {
         await this.db.exec(SCHEMA_SQL);
       }
+      // Backward-compatible schema evolution for InfinityFree columns
+      try {
+        await this.db.prepare('ALTER TABLE links ADD COLUMN custom_domain_url TEXT').run();
+      } catch {}
+      try {
+        await this.db.prepare('ALTER TABLE links ADD COLUMN encoded_url TEXT').run();
+      } catch {}
+      try {
+        await this.db.prepare('ALTER TABLE links ADD COLUMN custom_domain_code TEXT').run();
+      } catch {}
     } catch (e) {
       console.error('Failed to auto-execute schema via db.exec:', e);
     }
@@ -367,6 +380,14 @@ export class Database {
       SET stage2_code = ?, stage2_id = ?, final_url = ?, status = 'completed', error_message = NULL, updated_at = ?
       WHERE id = ?
     `).bind(stage2Code, stage2Id, finalUrl, Date.now(), linkId).run();
+  }
+
+  async updateCustomDomainUrls(linkId: string, customDomainUrl: string, encodedUrl: string, customDomainCode?: string): Promise<void> {
+    await this.db.prepare(`
+      UPDATE links 
+      SET custom_domain_url = ?, encoded_url = ?, custom_domain_code = ?, updated_at = ?
+      WHERE id = ?
+    `).bind(customDomainUrl, encodedUrl, customDomainCode || null, Date.now(), linkId).run();
   }
 
   async updateStage2Failed(linkId: string, errorMessage: string): Promise<void> {
