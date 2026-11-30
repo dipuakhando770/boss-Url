@@ -217,6 +217,72 @@ describe('Two-Stage URL Shortening Pipeline Service', () => {
     global.fetch = originalFetch;
   });
 
+  it('safely handles and follows unexpected HTTP 301 redirect from VPS by upgrading to HTTPS POST', async () => {
+    const mockDb: any = {
+      getApprovedDomains: vi.fn().mockResolvedValue(['nasirdigitalhub.com']),
+      getUserActiveSubscription: vi.fn().mockResolvedValue(dummySub),
+      getLinkByStage1Code: vi.fn().mockResolvedValue(null),
+      createStage1Link: vi.fn().mockResolvedValue(undefined),
+      updateStage2Completed: vi.fn().mockResolvedValue(undefined),
+      updateStage2Failed: vi.fn().mockResolvedValue(undefined),
+      incrementSubscriptionUsage: vi.fn().mockResolvedValue(undefined),
+      getLinkById: vi.fn().mockResolvedValue({
+        id: 'lnk_301_test',
+        stage1_code: 'test301',
+        stage1_url: 'https://urlshort.nasirdigitalhub.com/test301',
+        final_url: 'https://107.174.37.181/s1_301ok',
+        status: 'completed',
+      }),
+    };
+
+    const originalFetch = global.fetch;
+    // First call returns 301 Moved Permanently with Location: https://107.174.37.181/api/links/stage1
+    // Second call to HTTPS Location succeeds with JSON
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 301,
+        headers: new Headers({
+          'Location': 'https://107.174.37.181/api/links/stage1',
+        }),
+        text: async () => '<html>301 Moved Permanently</html>',
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          error: false,
+          success: true,
+          mode: 'local',
+          stage1_id: 105,
+          stage1_code: 's1_301ok',
+          stage1_url: 'https://107.174.37.181/s1_301ok',
+          original_url: 'https://urlshort.nasirdigitalhub.com/test301',
+        }),
+      });
+
+    global.fetch = fetchMock;
+
+    const res = await processTwoStageShortening(mockDb, {
+      originalUrl: 'https://nasirdigitalhub.com/test-301',
+      customCode: 'test301',
+      user: dummyUser,
+      stage1Domain: 'https://urlshort.nasirdigitalhub.com',
+      stage2ApiUrl: 'https://107.174.37.181/api/links/stage1',
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(res.success).toBe(true);
+    expect(res.finalUrl).toBe('https://107.174.37.181/s1_301ok');
+    expect(mockDb.updateStage2Completed).toHaveBeenCalledWith(
+      expect.any(String),
+      's1_301ok',
+      105,
+      'https://107.174.37.181/s1_301ok'
+    );
+
+    global.fetch = originalFetch;
+  });
+
   it('successfully forwards to InfinityFree receiver and returns custom domain + encoded URL', async () => {
     const mockDb: any = {
       getApprovedDomains: vi.fn().mockResolvedValue(['nasirdigitalhub.com']),

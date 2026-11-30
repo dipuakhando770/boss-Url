@@ -200,33 +200,62 @@ export async function processTwoStageShortening(
   let stage2ResponseData: Stage2ApiResponse | null = null;
   let vpsErrorDetail = '';
 
-  const callVpsEndpoint = async (targetEndpoint: string): Promise<{ data: Stage2ApiResponse | null; error: string }> => {
+  const callVpsEndpoint = async (
+    targetEndpoint: string,
+    redirectsRemaining = 3
+  ): Promise<{ data: Stage2ApiResponse | null; error: string }> => {
+    let cleanEndpoint = (targetEndpoint || '').trim();
+    // Enforce HTTPS for any VPS endpoint to prevent cleartext HTTP/80 redirects
+    if (cleanEndpoint.startsWith('http://107.174.37.')) {
+      cleanEndpoint = cleanEndpoint.replace(/^http:\/\//i, 'https://');
+    }
+
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout
 
-      const res = await fetch(targetEndpoint, {
+      const res = await fetch(cleanEndpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'User-Agent': 'Boss-URL-Shortener/1.0',
+          'User-Agent': 'Boss-URL-Shortener/2.0',
           'Accept': 'application/json',
         },
         body: JSON.stringify({ url: stage1Url }),
         signal: controller.signal,
+        redirect: 'manual', // Prevent runtime from transforming POST to GET on 301/302
       });
       clearTimeout(timeout);
 
+      // Handle HTTP 301, 302, 307, 308 redirects safely by re-dispatching POST to HTTPS location
+      if ([301, 302, 307, 308].includes(res.status)) {
+        const location = res.headers.get('Location') || res.headers.get('location');
+        if (location && redirectsRemaining > 0) {
+          const secureLocation = location.startsWith('http')
+            ? location.replace(/^http:\/\//i, 'https://')
+            : `https://107.174.37.181${location.startsWith('/') ? '' : '/'}${location}`;
+          console.warn(`[shortener] Received HTTP ${res.status} redirect from ${cleanEndpoint} to ${location}. Following POST to ${secureLocation}...`);
+          return await callVpsEndpoint(secureLocation, redirectsRemaining - 1);
+        }
+        return {
+          data: null,
+          error: `VPS API HTTP ${res.status} redirect without valid Location header. Target: ${cleanEndpoint}`,
+        };
+      }
+
       if (!res.ok) {
         const errText = typeof res.text === 'function' ? await res.text() : '';
-        return { data: null, error: `VPS API HTTP ${res.status}: ${errText.substring(0, 200)}` };
+        const cleanErr = errText.replace(/<[^>]*>/g, '').trim();
+        return { data: null, error: `VPS API HTTP ${res.status}: ${cleanErr || errText.substring(0, 200)}` };
       }
+
       let data: Stage2ApiResponse;
       try {
         data = await res.json<Stage2ApiResponse>();
       } catch {
         const raw = typeof res.text === 'function' ? await res.text() : '';
-        return { data: null, error: `VPS API returned non-JSON response: ${raw.substring(0, 200)}` };
+        const cleanRaw = raw.replace(/<[^>]*>/g, '').trim();
+        return { data: null, error: `VPS API returned non-JSON response: ${cleanRaw.substring(0, 200)}` };
       }
       return { data, error: '' };
     } catch (err: unknown) {
@@ -246,22 +275,28 @@ export async function processTwoStageShortening(
 
   const getShortUrlFromVps = (data: Stage2ApiResponse | null): string => {
     if (!data) return '';
-    return data.stage1_url || (data as any).final_url || (data as any).short_url || '';
+    const raw = data.stage1_url || (data as any).final_url || (data as any).short_url || (data as any).shorturl || '';
+    return raw.replace(/^http:\/\/(107\.174\.37\.\d+)/i, 'https://$1');
   };
 
   // Resolve the Stage 2 endpoint.
-  // Prefer an explicitly configured full URL (e.g. an HTTPS proxy gateway that can
-  // reach the VPS). Otherwise build it from BOSS_VPS_API_BASE_URL + verified path,
-  // normalizing trailing slashes to avoid accidental duplication. Fall back to the
-  // known VPS endpoint when neither is provided.
+  // Normalize trailing slashes and upgrade any http://107... to https://
   const buildVpsEndpointFromBase = (base: string): string => {
-    const trimmed = (base || '').trim().replace(/\/+$/, '');
+    let trimmed = (base || '').trim().replace(/\/+$/, '');
+    if (trimmed.startsWith('http://107.174.37.')) {
+      trimmed = trimmed.replace(/^http:\/\//i, 'https://');
+    }
     if (!trimmed) return 'https://107.174.37.181/api/links/stage1';
     return `${trimmed}/api/links/stage1`;
   };
 
+  let resolvedStage2Url = (stage2ApiUrl && stage2ApiUrl.trim()) || '';
+  if (resolvedStage2Url.startsWith('http://107.174.37.')) {
+    resolvedStage2Url = resolvedStage2Url.replace(/^http:\/\//i, 'https://');
+  }
+
   const primaryEndpoint =
-    (stage2ApiUrl && stage2ApiUrl.trim()) ||
+    resolvedStage2Url ||
     (bossVpsApiBaseUrl && bossVpsApiBaseUrl.trim()
       ? buildVpsEndpointFromBase(bossVpsApiBaseUrl)
       : 'https://107.174.37.181/api/links/stage1');
@@ -273,19 +308,22 @@ export async function processTwoStageShortening(
   } else {
     vpsErrorDetail = primaryResult.error || (primaryResult.data?.message ? `VPS error: ${primaryResult.data.message}` : '');
 
-    // Detect runtime-level direct-IP blocking (Cloudflare Error 1003 / Vercel Edge)
+    // Detect runtime-level direct-IP blocking (Cloudflare Error 1003 / Vercel Edge / TLS failure)
     const isDirectIpBlocked =
       vpsErrorDetail.includes('1003') ||
       vpsErrorDetail.includes('Direct IP') ||
-      vpsErrorDetail.includes('direct IP');
+      vpsErrorDetail.includes('direct IP') ||
+      vpsErrorDetail.includes('Network connection to VPS failed') ||
+      vpsErrorDetail.includes('CERT') ||
+      vpsErrorDetail.includes('TLS');
 
-    // Use gateway if: IP was blocked AND a gateway URL is configured AND primary != gateway
-    const gateway = proxyGatewayUrl || '';
-    const shouldUseGateway = isDirectIpBlocked && gateway && primaryEndpoint !== gateway;
+    // Use gateway if: IP was blocked or primary failed AND a gateway URL is configured AND primary != gateway
+    const gateway = (proxyGatewayUrl || '').trim();
+    const shouldUseGateway = (isDirectIpBlocked || !primaryResult.data) && gateway && primaryEndpoint !== gateway;
 
     if (shouldUseGateway) {
       console.warn(
-        `[shortener] Direct IP blocked (${vpsErrorDetail.substring(0, 120)}). ` +
+        `[shortener] Direct VPS endpoint failed (${vpsErrorDetail.substring(0, 120)}). ` +
         `Retrying via HTTPS gateway: ${gateway}`
       );
       const fallbackResult = await callVpsEndpoint(gateway);

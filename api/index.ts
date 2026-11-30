@@ -155,7 +155,7 @@ async function routeRequest(webRequest: Request): Promise<Response> {
         runtime: 'nodejs',
         timestamp: new Date().toISOString(),
         vpsEndpoint: 'https://107.174.37.181/api/links/stage1',
-        note: 'Node.js runtime can reach the VPS IP directly over HTTP.',
+        note: 'Node.js runtime can reach the VPS IP directly over HTTPS.',
       }),
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
@@ -196,25 +196,46 @@ async function routeRequest(webRequest: Request): Promise<Response> {
 
     const VPS_API_URL = 'https://107.174.37.181/api/links/stage1';
     try {
+      process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 12000);
 
-      const vpsRes = await fetch(VPS_API_URL, {
+      let targetUrl = VPS_API_URL;
+      let vpsRes = await fetch(targetUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'User-Agent': 'Boss-URL-Shortener-Proxy/1.0',
-          // Send no Host override — VPS Nginx accepts any Host header
+          'User-Agent': 'Boss-URL-Shortener-Proxy/2.0',
         },
         body: payload,
         signal: controller.signal,
+        redirect: 'manual',
       });
+
+      // Follow redirect to HTTPS if 301/302/307/308
+      if ([301, 302, 307, 308].includes(vpsRes.status)) {
+        const location = vpsRes.headers.get('Location');
+        if (location) {
+          targetUrl = location.startsWith('http')
+            ? location.replace(/^http:\/\//i, 'https://')
+            : `https://107.174.37.181${location}`;
+          vpsRes = await fetch(targetUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+              'User-Agent': 'Boss-URL-Shortener-Proxy/2.0',
+            },
+            body: payload,
+            signal: controller.signal,
+          });
+        }
+      }
+
       clearTimeout(timer);
 
       const vpsBody = await vpsRes.text();
-      // Pass the exact VPS response status and body back to the caller.
-      // The caller (shortener.ts) reads stage1_url which is https://107.174.37.181/s1_...
       return new Response(vpsBody, {
         status: vpsRes.status,
         headers: { 'Content-Type': 'application/json' },

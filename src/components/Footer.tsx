@@ -26,7 +26,7 @@ export const Footer: React.FC = () => {
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-boss-50 dark:bg-boss-950/40 text-boss-600 dark:text-boss-400 border border-boss-500/20 font-medium">
                 <Server className="w-3.5 h-3.5" />
-                Stage 2 VPS: 107.174.37.180
+                Stage 2 VPS: 107.174.37.181
               </span>
             </div>
           </div>

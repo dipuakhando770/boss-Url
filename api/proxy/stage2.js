@@ -44,7 +44,7 @@ export default async function handler(req, res) {
         status: 'UP',
         proxy: '/api/proxy/stage2',
         target: VPS_API_URL,
-        description: 'Vercel Node.js gateway → VPS Stage 2 API (HTTP raw IP)',
+        description: 'Vercel Node.js gateway → VPS Stage 2 API (HTTPS raw IP port 443)',
         method: 'POST',
       })
     );
@@ -89,27 +89,29 @@ export default async function handler(req, res) {
     return;
   }
 
-  // Forward to VPS using Node.js http module (can reach raw IPs over HTTP)
-  const { request: httpRequest } = await import('http');
+  // Forward to VPS using Node.js https module (can reach raw IPs over HTTPS on port 443)
+  const { request: httpsRequest } = await import('https');
 
   const vpsPayload = JSON.stringify({ url: parsed.url });
 
-  try {
-    const vpsResponse = await new Promise((resolve, reject) => {
+  const executeHttpsPost = (targetUrl, payload, redirectsLeft = 3) => {
+    return new Promise((resolve, reject) => {
+      const parsedUrl = new URL(targetUrl);
       const timer = setTimeout(() => {
         req_handle.destroy(new Error('VPS request timed out'));
       }, TIMEOUT_MS);
 
-      const req_handle = httpRequest(
+      const req_handle = httpsRequest(
         {
-          hostname: '107.174.37.181',
-          port: 80,
-          path: '/api/links/stage1',
+          hostname: parsedUrl.hostname,
+          port: parsedUrl.port ? parseInt(parsedUrl.port, 10) : 443,
+          path: parsedUrl.pathname + parsedUrl.search,
           method: 'POST',
+          rejectUnauthorized: false, // Allow connection directly to raw IP over TLS
           headers: {
             'Content-Type': 'application/json',
             'Accept': 'application/json',
-            'Content-Length': Buffer.byteLength(vpsPayload),
+            'Content-Length': Buffer.byteLength(payload),
             'User-Agent': 'Boss-URL-Shortener-Proxy/2.0',
           },
         },
@@ -117,10 +119,30 @@ export default async function handler(req, res) {
           clearTimeout(timer);
           const chunks = [];
           vpsRes.on('data', (c) => chunks.push(c));
-          vpsRes.on('end', () => {
+          vpsRes.on('end', async () => {
+            const status = vpsRes.statusCode || 502;
+            const body = Buffer.concat(chunks).toString('utf-8');
+
+            // Handle HTTP 301/302/307/308 redirect safely by re-dispatching POST to HTTPS location
+            if ([301, 302, 307, 308].includes(status) && vpsRes.headers.location && redirectsLeft > 0) {
+              const location = vpsRes.headers.location;
+              const secureTarget = location.startsWith('http')
+                ? location.replace(/^http:\/\//i, 'https://')
+                : `https://${parsedUrl.hostname}${location}`;
+              console.warn(`[proxy/stage2] Received HTTP ${status} redirect to ${location}. Following POST to ${secureTarget}`);
+              try {
+                const redirectedResult = await executeHttpsPost(secureTarget, payload, redirectsLeft - 1);
+                resolve(redirectedResult);
+                return;
+              } catch (redirErr) {
+                reject(redirErr);
+                return;
+              }
+            }
+
             resolve({
-              status: vpsRes.statusCode || 502,
-              body: Buffer.concat(chunks).toString('utf-8'),
+              status,
+              body,
             });
           });
           vpsRes.on('error', reject);
@@ -132,9 +154,13 @@ export default async function handler(req, res) {
         reject(err);
       });
 
-      req_handle.write(vpsPayload);
+      req_handle.write(payload);
       req_handle.end();
     });
+  };
+
+  try {
+    const vpsResponse = await executeHttpsPost(VPS_API_URL, vpsPayload);
 
     res.writeHead(vpsResponse.status, {
       'Content-Type': 'application/json',
@@ -143,7 +169,7 @@ export default async function handler(req, res) {
     res.end(vpsResponse.body);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'VPS connection failed';
-    console.error('[proxy/stage2] VPS http error:', msg);
+    console.error('[proxy/stage2] VPS https error:', msg);
     res.writeHead(502, { 'Content-Type': 'application/json', ...corsHeaders });
     res.end(JSON.stringify({ error: msg, stage1_url: null }));
   }
