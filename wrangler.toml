@@ -33,7 +33,7 @@ ADMIN_PATH = "/nachid/admin"
 ENVIRONMENT = "production"
 NODE_ENV = "production"
 # InfinityFree External Receiver API endpoint
-INFINITYFREE_RECEIVER_URL = "https://see.lain.ch/api/receive.php"
+INFINITYFREE_RECEIVER_URL = "http://see.lain.ch/api/receive.php"
 # InfinityFree AES challenge-solving Vercel proxy
 # This proxy handles InfinityFree's bot-protection challenge page automatically
 INFINITYFREE_PROXY_URL = "https://boss-url.vercel.app/api/proxy/infinityfree"
